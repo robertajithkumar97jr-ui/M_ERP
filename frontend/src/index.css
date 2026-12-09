@@ -1,0 +1,366 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  textarea {
+    resize: vertical;
+    min-height: 5rem;
+  }
+}
+
+/* Hide scrollbars globally while preserving scroll functionality */
+* {
+  scrollbar-width: none;
+}
+*::-webkit-scrollbar {
+  display: none;
+}
+
+/* DualScrollX's dedicated horizontal scrollbar strip stays visible so wide
+   tables have a scrollbar users can grab, even though scrollbars are
+   otherwise hidden app-wide above. */
+.dualscrollx-bar {
+  scrollbar-width: thin;
+}
+.dualscrollx-bar::-webkit-scrollbar {
+  display: block;
+  height: 8px;
+}
+.dualscrollx-bar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.dualscrollx-bar::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+.dualscrollx-bar::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+html, body, #root {
+  height: 100%;
+  overflow: hidden;
+}
+
+/* gudBro mERP brand tokens — mirrors tailwind.config.js's `brand` palette so
+   inline styles (e.g. PortalLayout's sidebar background) can reference the
+   same colors without pulling in a Tailwind class for a raw CSS property
+   like `background`. */
+:root {
+  --brand-ink:    #1C186F;
+  --brand-ink2:   #141152;
+  --brand-paper:  #F6F5FB;
+  --brand-accent: #F67228;
+  --brand-card:   #FFFFFF;
+  --brand-line:   #E3E1F2;
+}
+
+body {
+  @apply bg-gray-50 text-gray-900 font-sans;
+  font-size: 14px;
+}
+
+/* Flash animation for items posted within the last 7 days */
+@keyframes newFlash {
+  0%   { background-color: rgba(220, 38, 38, 0.0); }
+  15%  { background-color: rgba(220, 38, 38, 0.28); }
+  30%  { background-color: rgba(220, 38, 38, 0.05); }
+  50%  { background-color: rgba(220, 38, 38, 0.28); }
+  65%  { background-color: rgba(220, 38, 38, 0.05); }
+  80%  { background-color: rgba(220, 38, 38, 0.22); }
+  100% { background-color: rgba(220, 38, 38, 0.09); }
+}
+
+.new-flash {
+  animation: newFlash 2.8s ease-in-out forwards;
+  border-radius: 6px;
+}
+
+/* Flash animation for meetings scheduled today or tomorrow */
+@keyframes meetingFlash {
+  0%, 100% { background-color: rgba(234, 88, 12, 0.08); }
+  50%      { background-color: rgba(234, 88, 12, 0.28); }
+}
+
+.meeting-flash {
+  animation: meetingFlash 1.8s ease-in-out infinite;
+  border-radius: 6px;
+}
+
+/* Flash animation for renewals approaching expiry (<=10 days, not yet renewed) */
+@keyframes renewalFlash {
+  0%, 100% { background-color: rgba(217, 119, 6, 0.08); }
+  50%      { background-color: rgba(217, 119, 6, 0.25); }
+}
+
+.renewal-flash {
+  animation: renewalFlash 2s ease-in-out infinite;
+}
+
+/* Urgent flash for renewals expiring within 2 days, today, or overdue */
+@keyframes renewalFlashUrgent {
+  0%, 100% { background-color: rgba(220, 38, 38, 0.10); }
+  50%      { background-color: rgba(220, 38, 38, 0.32); }
+}
+
+.renewal-flash-urgent {
+  animation: renewalFlashUrgent 1.2s ease-in-out infinite;
+}
+
+/* Rich text content (TipTap editor + display) */
+.rich-content p          { margin: 0.2rem 0; }
+.rich-content ul         { list-style: disc;    padding-left: 1.4rem; margin: 0.2rem 0; }
+.rich-content ol         { list-style: decimal; padding-left: 1.4rem; margin: 0.2rem 0; }
+.rich-content li         { margin: 0.1rem 0; }
+.rich-content strong, b  { font-weight: 700; }
+.rich-content em, i      { font-style: italic; }
+.rich-content u          { text-decoration: underline; }
+.rich-content h1         { font-size: 1.2em; font-weight: 700; margin: 0.3rem 0; }
+.rich-content h2         { font-size: 1.1em; font-weight: 700; margin: 0.3rem 0; }
+.rich-content h3         { font-size: 1.0em; font-weight: 700; margin: 0.2rem 0; }
+.rich-content blockquote { border-left: 3px solid #d1d5db; padding-left: 0.75rem; color: #6b7280; margin: 0.3rem 0; }
+.rich-content table      { border-collapse: collapse; margin: 0.4rem 0; width: 100%; table-layout: fixed; }
+.rich-content th, .rich-content td { border: 1px solid #d1d5db; padding: 0.25rem 0.5rem; text-align: left; vertical-align: top; position: relative; }
+.rich-content th         { background: #f3f4f6; font-weight: 600; }
+
+/* ProseMirror editor chrome */
+.ProseMirror               { outline: none; min-height: 80px; }
+.ProseMirror p.is-empty:first-child::before {
+  content: attr(data-placeholder);
+  color: #9ca3af;
+  pointer-events: none;
+  float: left;
+  height: 0;
+}
+/* TipTap table selection highlight (Notes "insert table" support) */
+.ProseMirror .selectedCell::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(59, 130, 246, 0.15);
+  pointer-events: none;
+}
+
+/* Messenger compose/edit box — compact single-line editor, not the 80px default */
+.msg-editor .ProseMirror { min-height: 20px; }
+
+@layer components {
+  .btn-primary {
+    @apply bg-brand-accent text-white px-4 py-2 rounded-lg font-semibold
+           hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+  .btn-secondary {
+    @apply bg-white text-gray-700 border border-gray-300 px-4 py-2 rounded-lg
+           font-semibold hover:bg-gray-50 transition-colors;
+  }
+  .btn-danger {
+    @apply bg-red-600 text-white px-4 py-2 rounded-lg font-semibold
+           hover:bg-red-700 transition-colors;
+  }
+  .input {
+    @apply w-full px-3 py-2 border border-gray-300 rounded-lg text-sm
+           focus:outline-none focus:ring-2 focus:ring-orange-400
+           focus:border-transparent transition;
+  }
+  .card {
+    @apply bg-white rounded-xl border border-gray-200 p-5 shadow-sm;
+  }
+  .label-sm {
+    @apply block text-xs font-semibold text-gray-600 uppercase mb-1;
+  }
+  .badge-admin     { @apply bg-blue-100 text-blue-800 text-xs font-semibold px-2 py-0.5 rounded-full; }
+  .badge-hr        { @apply bg-purple-100 text-purple-800 text-xs font-semibold px-2 py-0.5 rounded-full; }
+  .badge-accounts  { @apply bg-green-100 text-green-800 text-xs font-semibold px-2 py-0.5 rounded-full; }
+  .badge-manager   { @apply bg-amber-100 text-amber-800 text-xs font-semibold px-2 py-0.5 rounded-full; }
+  .badge-dm        { @apply bg-rose-100 text-rose-800 text-xs font-semibold px-2 py-0.5 rounded-full; }
+  .badge-staff     { @apply bg-gray-100 text-gray-700 text-xs font-semibold px-2 py-0.5 rounded-full; }
+  .badge-fl        { @apply bg-cyan-100 text-cyan-800 text-xs font-semibold px-2 py-0.5 rounded-full; }
+  .badge-approved  { @apply bg-green-100 text-green-800 text-xs font-semibold px-2 py-0.5 rounded-full; }
+  .badge-pending   { @apply bg-yellow-100 text-yellow-800 text-xs font-semibold px-2 py-0.5 rounded-full; }
+  .badge-rejected  { @apply bg-red-100 text-red-800 text-xs font-semibold px-2 py-0.5 rounded-full; }
+}
+
+/* ══════════════════════════════════════════════════════════════
+   GLOBAL DARK MODE  (html.dark added/removed by themeStore.ts)
+   ══════════════════════════════════════════════════════════════ */
+
+html.dark,
+html.dark body {
+  background-color: rgb(17 24 39);
+  color: rgb(243 244 246);
+}
+
+/* ── Backgrounds ─────────────────────────────────────────────── */
+html.dark .bg-white    { background-color: rgb(17 24 39)  !important; }
+html.dark .bg-gray-50  { background-color: rgb(31 41 55)  !important; }
+html.dark .bg-gray-100 { background-color: rgb(55 65 81)  !important; }
+html.dark .bg-gray-200 { background-color: rgb(75 85 99)  !important; }
+
+html.dark .bg-blue-50    { background-color: rgba(30  58 138 / 0.15) !important; }
+html.dark .bg-blue-100   { background-color: rgba(30  58 138 / 0.25) !important; }
+html.dark .bg-green-50   { background-color: rgba(20  83  45 / 0.15) !important; }
+html.dark .bg-green-100  { background-color: rgba(20  83  45 / 0.25) !important; }
+html.dark .bg-red-50     { background-color: rgba(127 29  29 / 0.15) !important; }
+html.dark .bg-red-100    { background-color: rgba(127 29  29 / 0.25) !important; }
+html.dark .bg-yellow-50  { background-color: rgba(133 77  14 / 0.15) !important; }
+html.dark .bg-yellow-100 { background-color: rgba(133 77  14 / 0.25) !important; }
+html.dark .bg-orange-50  { background-color: rgba(124 45  18 / 0.15) !important; }
+html.dark .bg-orange-100 { background-color: rgba(124 45  18 / 0.25) !important; }
+html.dark .bg-purple-50  { background-color: rgba(76  29 149 / 0.15) !important; }
+html.dark .bg-purple-100 { background-color: rgba(76  29 149 / 0.25) !important; }
+html.dark .bg-amber-50   { background-color: rgba(120 53  15 / 0.15) !important; }
+html.dark .bg-amber-100  { background-color: rgba(120 53  15 / 0.25) !important; }
+html.dark .bg-rose-50    { background-color: rgba(136 19  55 / 0.15) !important; }
+html.dark .bg-rose-100   { background-color: rgba(136 19  55 / 0.25) !important; }
+html.dark .bg-cyan-50    { background-color: rgba(22  78 109 / 0.15) !important; }
+html.dark .bg-cyan-100   { background-color: rgba(22  78 109 / 0.25) !important; }
+html.dark .bg-indigo-50  { background-color: rgba(49  46 129 / 0.15) !important; }
+html.dark .bg-indigo-100 { background-color: rgba(49  46 129 / 0.25) !important; }
+html.dark .bg-teal-50    { background-color: rgba(19  78  74 / 0.15) !important; }
+html.dark .bg-teal-100   { background-color: rgba(19  78  74 / 0.25) !important; }
+html.dark .bg-pink-50    { background-color: rgba(131 24  67 / 0.15) !important; }
+html.dark .bg-pink-100   { background-color: rgba(131 24  67 / 0.25) !important; }
+
+/* ── Text ────────────────────────────────────────────────────── */
+html.dark .text-gray-900 { color: rgb(249 250 251) !important; }
+html.dark .text-gray-800 { color: rgb(243 244 246) !important; }
+html.dark .text-gray-700 { color: rgb(229 231 235) !important; }
+html.dark .text-gray-600 { color: rgb(209 213 219) !important; }
+html.dark .text-gray-500 { color: rgb(156 163 175) !important; }
+html.dark .text-gray-400 { color: rgb(107 114 128) !important; }
+html.dark .text-gray-300 { color: rgb(75  85  99)  !important; }
+
+html.dark .text-blue-900   { color: rgb(191 219 254) !important; }
+html.dark .text-blue-800   { color: rgb(147 197 253) !important; }
+html.dark .text-blue-700   { color: rgb(96  165 250) !important; }
+html.dark .text-blue-600   { color: rgb(96  165 250) !important; }
+html.dark .text-green-900  { color: rgb(187 247 208) !important; }
+html.dark .text-green-800  { color: rgb(134 239 172) !important; }
+html.dark .text-green-700  { color: rgb(74  222 128) !important; }
+html.dark .text-green-600  { color: rgb(74  222 128) !important; }
+html.dark .text-red-900    { color: rgb(254 226 226) !important; }
+html.dark .text-red-800    { color: rgb(254 202 202) !important; }
+html.dark .text-red-700    { color: rgb(252 165 165) !important; }
+html.dark .text-red-600    { color: rgb(252 165 165) !important; }
+html.dark .text-orange-800 { color: rgb(254 215 170) !important; }
+html.dark .text-orange-700 { color: rgb(253 186 116) !important; }
+html.dark .text-orange-600 { color: rgb(253 186 116) !important; }
+html.dark .text-yellow-800 { color: rgb(254 240 138) !important; }
+html.dark .text-yellow-700 { color: rgb(253 224  71) !important; }
+html.dark .text-purple-900 { color: rgb(237 233 254) !important; }
+html.dark .text-purple-800 { color: rgb(216 180 254) !important; }
+html.dark .text-purple-700 { color: rgb(192 132 252) !important; }
+html.dark .text-purple-600 { color: rgb(192 132 252) !important; }
+html.dark .text-amber-900  { color: rgb(254 243 199) !important; }
+html.dark .text-amber-800  { color: rgb(252 211  77) !important; }
+html.dark .text-amber-700  { color: rgb(245 158  11) !important; }
+html.dark .text-rose-800   { color: rgb(254 205 211) !important; }
+html.dark .text-rose-700   { color: rgb(251 113 133) !important; }
+html.dark .text-rose-600   { color: rgb(251 113 133) !important; }
+html.dark .text-cyan-800   { color: rgb(165 243 252) !important; }
+html.dark .text-cyan-700   { color: rgb(34  211 238) !important; }
+html.dark .text-indigo-800 { color: rgb(199 210 254) !important; }
+html.dark .text-indigo-700 { color: rgb(165 180 252) !important; }
+html.dark .text-indigo-600 { color: rgb(129 140 248) !important; }
+html.dark .text-teal-800   { color: rgb(153 246 228) !important; }
+html.dark .text-teal-700   { color: rgb(94  234 212) !important; }
+html.dark .text-pink-800   { color: rgb(251 207 232) !important; }
+html.dark .text-pink-700   { color: rgb(244 114 182) !important; }
+
+/* ── Borders ─────────────────────────────────────────────────── */
+html.dark .border-gray-100  { border-color: rgb(55  65  81) !important; }
+html.dark .border-gray-200  { border-color: rgb(55  65  81) !important; }
+html.dark .border-gray-300  { border-color: rgb(75  85  99) !important; }
+html.dark .border-gray-400  { border-color: rgb(107 114 128) !important; }
+html.dark .border-blue-100  { border-color: rgb(29  78 216) !important; }
+html.dark .border-blue-200  { border-color: rgb(29  78 216) !important; }
+html.dark .border-blue-300  { border-color: rgb(59  130 246) !important; }
+html.dark .border-green-200 { border-color: rgb(22  101  52) !important; }
+html.dark .border-red-200   { border-color: rgb(153  27  27) !important; }
+html.dark .border-orange-200{ border-color: rgb(154  52  18) !important; }
+html.dark .border-yellow-200{ border-color: rgb(133  77  14) !important; }
+html.dark .border-purple-200{ border-color: rgb(91   33 182) !important; }
+
+/* ── Dividers ────────────────────────────────────────────────── */
+html.dark .divide-gray-100 > :not([hidden]) ~ :not([hidden]) { border-color: rgb(55 65 81) !important; }
+html.dark .divide-gray-200 > :not([hidden]) ~ :not([hidden]) { border-color: rgb(55 65 81) !important; }
+html.dark .divide-gray-300 > :not([hidden]) ~ :not([hidden]) { border-color: rgb(75 85 99) !important; }
+
+/* ── Hover backgrounds ───────────────────────────────────────── */
+html.dark .hover\:bg-gray-50:hover   { background-color: rgb(31 41 55)            !important; }
+html.dark .hover\:bg-gray-100:hover  { background-color: rgb(55 65 81)            !important; }
+html.dark .hover\:bg-gray-200:hover  { background-color: rgb(75 85 99)            !important; }
+html.dark .hover\:bg-blue-50:hover   { background-color: rgba(30 58 138 / 0.2)    !important; }
+html.dark .hover\:bg-red-50:hover    { background-color: rgba(127 29 29 / 0.2)    !important; }
+html.dark .hover\:bg-green-50:hover  { background-color: rgba(20 83 45 / 0.2)     !important; }
+html.dark .hover\:bg-yellow-50:hover { background-color: rgba(133 77 14 / 0.2)    !important; }
+html.dark .hover\:bg-orange-50:hover { background-color: rgba(124 45 18 / 0.2)    !important; }
+
+/* ── Form controls ───────────────────────────────────────────── */
+html.dark input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+html.dark textarea,
+html.dark select {
+  background-color: rgb(31 41 55)   !important;
+  border-color:     rgb(75 85 99)   !important;
+  color:            rgb(243 244 246) !important;
+}
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: rgb(107 114 128) !important;
+}
+html.dark select option {
+  background-color: rgb(31 41 55);
+  color: rgb(243 244 246);
+}
+
+/* ── Component classes (.card, .btn-*, .input, .label-sm) ─────── */
+html.dark .card {
+  background-color: rgb(17 24 39) !important;
+  border-color:     rgb(55 65 81) !important;
+}
+html.dark .btn-secondary {
+  background-color: rgb(31 41 55) !important;
+  border-color:     rgb(75 85 99) !important;
+  color:            rgb(229 231 235) !important;
+}
+html.dark .btn-secondary:hover { background-color: rgb(55 65 81) !important; }
+html.dark .input {
+  background-color: rgb(31 41 55) !important;
+  border-color:     rgb(75 85 99) !important;
+  color:            rgb(243 244 246) !important;
+}
+html.dark .label-sm { color: rgb(209 213 219) !important; }
+
+/* ── Badge classes ───────────────────────────────────────────── */
+html.dark .badge-admin    { background-color: rgba(30  58 138 / 0.30) !important; color: rgb(147 197 253) !important; }
+html.dark .badge-hr       { background-color: rgba(76  29 149 / 0.30) !important; color: rgb(216 180 254) !important; }
+html.dark .badge-accounts { background-color: rgba(20  83  45 / 0.30) !important; color: rgb(134 239 172) !important; }
+html.dark .badge-manager  { background-color: rgba(120 53  15 / 0.30) !important; color: rgb(252 211  77) !important; }
+html.dark .badge-dm       { background-color: rgba(136 19  55 / 0.30) !important; color: rgb(254 205 211) !important; }
+html.dark .badge-staff    { background-color: rgb(55  65  81)          !important; color: rgb(209 213 219) !important; }
+html.dark .badge-fl       { background-color: rgba(22  78 109 / 0.30) !important; color: rgb(165 243 252) !important; }
+html.dark .badge-approved { background-color: rgba(20  83  45 / 0.30) !important; color: rgb(134 239 172) !important; }
+html.dark .badge-pending  { background-color: rgba(133 77  14 / 0.30) !important; color: rgb(252 211  77) !important; }
+html.dark .badge-rejected { background-color: rgba(127 29  29 / 0.30) !important; color: rgb(252 165 165) !important; }
+
+/* ── Rich content ────────────────────────────────────────────── */
+html.dark .rich-content blockquote {
+  border-left-color: rgb(75 85 99);
+  color: rgb(156 163 175);
+}
+html.dark .rich-content th, html.dark .rich-content td {
+  border-color: rgb(75 85 99);
+}
+html.dark .rich-content th {
+  background: rgb(31 41 55);
+}
+
+/* ── Smooth transition on toggle ─────────────────────────────── */
+html, html * {
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.12s ease;
+}
+/* Exempt things that shouldn't transition */
+html *, html *::before, html *::after {
+  animation-duration: inherit;
+}

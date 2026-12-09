@@ -1,0 +1,5 @@
+-- Intentionally empty. Schema for gudBro mERP is managed entirely by Alembic
+-- (see backend/alembic/) rather than a hand-maintained init script — this
+-- file exists only because docker-compose's postgres service mounts a path
+-- here by convention (see docker-compose.yml). Run `alembic upgrade head`
+-- (see backend Dockerfile/entrypoint) to create the schema.

@@ -1,0 +1,89 @@
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: merp_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-merp_gudbro}
+      POSTGRES_USER: ${POSTGRES_USER:-merp_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme_strong_password}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./scripts/init_db.sql:/docker-entrypoint-initdb.d/init_db.sql
+    networks:
+      - merp_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-merp_admin} -d ${POSTGRES_DB:-merp_gudbro}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: merp_redis
+    restart: unless-stopped
+    command: redis-server --requirepass ${REDIS_PASSWORD:-changeme_redis_pass}
+    volumes:
+      - redis_data:/data
+    networks:
+      - merp_net
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-changeme_redis_pass}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: merp_backend
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-merp_admin}:${POSTGRES_PASSWORD:-changeme_strong_password}@postgres:5432/${POSTGRES_DB:-merp_gudbro}
+      REDIS_URL: redis://:${REDIS_PASSWORD:-changeme_redis_pass}@redis:6379/0
+    volumes:
+      - media_files:/app/media
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - merp_net
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: /api/v1
+    container_name: merp_frontend
+    restart: unless-stopped
+    networks:
+      - merp_net
+
+  nginx:
+    image: nginx:alpine
+    container_name: merp_nginx
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:18090:80"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - media_files:/media:ro
+    depends_on:
+      - backend
+      - frontend
+    networks:
+      - merp_net
+
+volumes:
+  postgres_data:
+  redis_data:
+  media_files:
+
+networks:
+  merp_net:
+    driver: bridge
