@@ -1,0 +1,133 @@
+---
+- name: Deploy gudBro MERP
+  hosts: merp_servers
+  become: true
+
+  vars:
+
+    deployment_dir: /home/ubuntu/merp-deployment
+
+    registry_username: "{{ lookup('env', 'DOCKERHUB_USERNAME') }}"
+
+    release_tag: "{{ lookup('env', 'IMAGE_TAG') }}"
+
+    env_source: "{{ lookup('env', 'MERP_ENV_FILE') }}"
+
+  tasks:
+
+    - name: Validate deployment parameters
+      ansible.builtin.assert:
+        that:
+          - registry_username | length > 0
+          - release_tag | length > 0
+          - env_source | length > 0
+
+    - name: Create MERP deployment directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: ubuntu
+        group: ubuntu
+        mode: "0755"
+      loop:
+        - "{{ deployment_dir }}"
+        - "{{ deployment_dir }}/nginx"
+        - "{{ deployment_dir }}/scripts"
+
+    - name: Copy Docker Compose configuration
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../docker-compose.yml"
+        dest: "{{ deployment_dir }}/docker-compose.yml"
+        owner: ubuntu
+        group: ubuntu
+        mode: "0644"
+
+    - name: Copy Nginx configuration
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../nginx/nginx.conf"
+        dest: "{{ deployment_dir }}/nginx/nginx.conf"
+        owner: ubuntu
+        group: ubuntu
+        mode: "0644"
+
+    - name: Copy database initialization script
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../scripts/init_db.sql"
+        dest: "{{ deployment_dir }}/scripts/init_db.sql"
+        owner: ubuntu
+        group: ubuntu
+        mode: "0644"
+
+    - name: Copy secure application environment
+      ansible.builtin.copy:
+        src: "{{ env_source }}"
+        dest: "{{ deployment_dir }}/.env"
+        owner: ubuntu
+        group: ubuntu
+        mode: "0600"
+      no_log: true
+
+    - name: Configure Docker Hub namespace
+      ansible.builtin.lineinfile:
+        path: "{{ deployment_dir }}/.env"
+        regexp: "^DOCKERHUB_USERNAME="
+        line: "DOCKERHUB_USERNAME={{ registry_username }}"
+      no_log: true
+
+    - name: Configure current application version
+      ansible.builtin.lineinfile:
+        path: "{{ deployment_dir }}/.env"
+        regexp: "^IMAGE_TAG="
+        line: "IMAGE_TAG={{ release_tag }}"
+      no_log: true
+
+    - name: Validate Docker Compose
+      ansible.builtin.command:
+        cmd: docker compose config --quiet
+        chdir: "{{ deployment_dir }}"
+      changed_when: false
+      no_log: true
+
+    - name: Pull Docker images
+      ansible.builtin.command:
+        cmd: docker compose pull
+        chdir: "{{ deployment_dir }}"
+
+    - name: Deploy all MERP services
+      ansible.builtin.command:
+        cmd: docker compose up -d --remove-orphans
+        chdir: "{{ deployment_dir }}"
+
+    - name: Recreate Nginx to refresh upstream connections
+      ansible.builtin.command:
+        cmd: docker compose up -d --no-deps --force-recreate nginx
+        chdir: "{{ deployment_dir }}"
+
+    - name: Wait for frontend availability
+      ansible.builtin.uri:
+        url: http://127.0.0.1:5050/
+        status_code: 200
+      register: frontend_health
+      until: frontend_health.status | default(0) == 200
+      retries: 20
+      delay: 5
+
+    - name: Verify backend API availability
+      ansible.builtin.uri:
+        url: http://127.0.0.1:5050/api/public/plans
+        status_code: 200
+      register: backend_health
+      until: backend_health.status | default(0) == 200
+      retries: 20
+      delay: 5
+
+    - name: Check running MERP services
+      ansible.builtin.command:
+        cmd: docker compose ps
+        chdir: "{{ deployment_dir }}"
+      register: container_status
+      changed_when: false
+
+    - name: Display container status
+      ansible.builtin.debug:
+        var: container_status.stdout_lines

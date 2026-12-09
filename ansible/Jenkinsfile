@@ -1,0 +1,203 @@
+
+pipeline {
+
+    agent any
+
+    options {
+        timestamps()
+        disableConcurrentBuilds()
+        skipDefaultCheckout(true)
+        timeout(time: 30, unit: 'MINUTES')
+        buildDiscarder(logRotator(numToKeepStr: '10'))
+    }
+
+    triggers {
+        pollSCM('H/5 * * * *')
+    }
+
+    environment {
+        DOCKERHUB_USERNAME = 'ajithajima'
+        BACKEND_IMAGE = "${DOCKERHUB_USERNAME}/merp-backend"
+        FRONTEND_IMAGE = "${DOCKERHUB_USERNAME}/merp-frontend"
+    }
+
+    stages {
+
+        stage('Checkout GitHub') {
+            steps {
+                checkout scm
+
+                sh '''
+                    git log -1 --oneline
+                '''
+
+                script {
+                    env.IMAGE_TAG = "build-${env.BUILD_NUMBER}-${env.GIT_COMMIT.take(7)}"
+                }
+            }
+        }
+
+        stage('Validate Project') {
+            steps {
+                sh '''
+                    test -f backend/Dockerfile
+                    test -f frontend/Dockerfile
+                    test -f docker-compose.yml
+                    test -f nginx/nginx.conf
+                    test -f scripts/init_db.sql
+                    test -f ansible/deploy-merp.yml
+
+                    ansible-playbook \
+                        -i ansible/inventory.ini \
+                        ansible/install-docker.yml \
+                        --syntax-check
+
+                    ansible-playbook \
+                        -i ansible/inventory.ini \
+                        ansible/deploy-merp.yml \
+                        --syntax-check
+                '''
+            }
+        }
+
+        stage('Build Backend Image') {
+            steps {
+                sh '''
+                    docker build \
+                        -t "$BACKEND_IMAGE:$IMAGE_TAG" \
+                        -f backend/Dockerfile \
+                        backend/
+                '''
+            }
+        }
+
+        stage('Build Frontend Image') {
+            steps {
+                sh '''
+                    docker build \
+                        -t "$FRONTEND_IMAGE:$IMAGE_TAG" \
+                        -f frontend/Dockerfile \
+                        frontend/
+                '''
+            }
+        }
+
+        stage('Validate Backend Python') {
+            steps {
+                sh '''
+                    docker run --rm \
+                        --entrypoint python \
+                        "$BACKEND_IMAGE:$IMAGE_TAG" \
+                        -m compileall -q \
+                        /app/app /app/alembic
+                '''
+            }
+        }
+
+        stage('Push Images to Docker Hub') {
+            steps {
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'dockerhub-credentials',
+                        usernameVariable: 'DH_USER',
+                        passwordVariable: 'DH_TOKEN'
+                    )
+                ]) {
+                    sh '''
+                        set +x
+
+                        export DOCKER_CONFIG="$(mktemp -d)"
+
+                        trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+
+                        printf '%s' "$DH_TOKEN" |
+                            docker login \
+                            -u "$DH_USER" \
+                            --password-stdin
+
+                        docker push "$BACKEND_IMAGE:$IMAGE_TAG"
+                        docker push "$FRONTEND_IMAGE:$IMAGE_TAG"
+
+                        docker logout
+                    '''
+                }
+            }
+        }
+
+        stage('Configure Managed Node') {
+            steps {
+                withCredentials([
+                    sshUserPrivateKey(
+                        credentialsId: 'merp-ssh-key',
+                        keyFileVariable: 'SSH_KEY',
+                        usernameVariable: 'SSH_USER'
+                    )
+                ]) {
+                    sh '''
+                        set +x
+
+                        cd ansible
+
+                        ansible merp_servers \
+                            -i inventory.ini \
+                            --private-key "$SSH_KEY" \
+                            -u "$SSH_USER" \
+                            -m ping
+
+                        ansible-playbook \
+                            -i inventory.ini \
+                            --private-key "$SSH_KEY" \
+                            -u "$SSH_USER" \
+                            install-docker.yml
+                    '''
+                }
+            }
+        }
+
+        stage('Deploy MERP Using Ansible') {
+            steps {
+                withCredentials([
+                    sshUserPrivateKey(
+                        credentialsId: 'merp-ssh-key',
+                        keyFileVariable: 'SSH_KEY',
+                        usernameVariable: 'SSH_USER'
+                    ),
+
+                    file(
+                        credentialsId: 'merp-env-file',
+                        variable: 'MERP_ENV_FILE'
+                    )
+                ]) {
+                    sh '''
+                        set +x
+
+                        cd ansible
+
+                        ansible-playbook \
+                            -i inventory.ini \
+                            --private-key "$SSH_KEY" \
+                            -u "$SSH_USER" \
+                            deploy-merp.yml
+                    '''
+                }
+            }
+        }
+    }
+
+    post {
+
+        success {
+            echo "MERP deployment completed successfully."
+            echo "Deployed image tag: ${env.IMAGE_TAG}"
+        }
+
+        failure {
+            echo "Pipeline failed. Review the failed stage."
+        }
+
+        always {
+            echo "Pipeline execution completed."
+        }
+    }
+}
+  
