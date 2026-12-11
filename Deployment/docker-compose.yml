@@ -34,7 +34,7 @@ services:
       retries: 5
 
   backend:
-    image: ajithajima/backend-erp:v1
+    image: ajithajima/merp-backend:${IMAGE_TAG:?IMAGE_TAG is required}
     container_name: merp_backend
     restart: unless-stopped
     env_file: .env
@@ -52,7 +52,7 @@ services:
       - merp_net
 
   frontend:
-    image: ajithajima/frontend-erp:v1
+    image: ajithajima/merp-frontend:${IMAGE_TAG:?IMAGE_TAG is required}
     container_name: merp_frontend
     restart: unless-stopped
     networks:

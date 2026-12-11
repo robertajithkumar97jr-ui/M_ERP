@@ -1,0 +1,11 @@
+---
+- name: Deploy MERP Application
+  hosts: app_servers
+  become: true
+
+  vars:
+    deploy_path: /opt/merp
+    source_path: /home/ubuntu/merp-control
+
+  tasks:
+
